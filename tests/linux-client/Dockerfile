@@ -1,7 +1,7 @@
 # Linux test client for testing Active Directory integration
 # This client will attempt to join the domain and validate AD functionality
 # Uses dbus-launch for realm operations (no systemd required)
-FROM golang:1.27.4@sha256:5e8afd493a7124a8586e134d9b532731161d4b9becf9dee5a5956b107426f93d AS test-runner-builder
+FROM golang:1.27.5@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb AS test-runner-builder
 
 WORKDIR /src
 COPY tests/test-runner/go.mod tests/test-runner/go.sum ./
@@ -9,7 +9,7 @@ RUN go mod download
 COPY tests/test-runner/ ./
 RUN CGO_ENABLED=0 go build -o /out/test-runner .
 
-FROM ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 
 ENV DEBIAN_FRONTEND=noninteractive
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]

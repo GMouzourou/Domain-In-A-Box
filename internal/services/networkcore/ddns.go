@@ -342,9 +342,8 @@ func ddnsSettingsFromEnvironment() (ddnsSettings, string, error) {
 	return settings, keaDDNSAccount(settings.hostname) + "@" + strings.ToUpper(values["DIB_REALM"]), nil
 }
 
-// runDDNS receives Kea NameChangeRequests and applies them in order. The queue
-// is bounded like kea-dhcp-ddns; a lost request is repaired at lease renewal
-// because Kea is configured to send updates on renew.
+// runDDNS receives Kea NameChangeRequests and applies the valid ones in order.
+// Kea may send a new update on renewal, but the queue does not replay dropped requests.
 func (r *Runner) runDDNS(ctx context.Context) error {
 	settings, principal, err := ddnsSettingsFromEnvironment()
 	if err != nil {
@@ -364,12 +363,12 @@ func (r *Runner) runDDNS(ctx context.Context) error {
 		return dialer.DialContext(ctx, network, "127.0.0.1:53")
 	}}
 	updater := &nsupdateUpdater{server: "127.0.0.1", resolver: resolver, tickets: &ddnsTickets{principal: principal}}
-	queue := make(chan nameChangeRequest, ddnsQueueSize)
+	queue := make(chan ddnsChange, ddnsQueueSize)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		for request := range queue {
-			r.processDDNSRequest(ctx, updater, settings, request)
+		for change := range queue {
+			r.processDDNSChange(ctx, updater, settings, change)
 		}
 	}()
 	r.log.Infof("DHCP DDNS listening on %s for %s and %s", ddnsListenAddress, settings.domain, settings.reverseZone)
@@ -384,25 +383,32 @@ func (r *Runner) runDDNS(ctx context.Context) error {
 			}
 			return fmt.Errorf("receive Kea NameChangeRequest: %w", err)
 		}
-		request, err := decodeNameChangeRequest(buffer[:size])
-		if err != nil {
-			r.log.Warnf("ignoring malformed NameChangeRequest: %v", err)
-			continue
-		}
-		select {
-		case queue <- request:
-		default:
-			r.log.Warnf("DDNS queue is full; dropping update for %s (it is retried at lease renewal)", request.FQDN)
-		}
+		r.admitDDNSRequest(queue, settings, buffer[:size])
 	}
 }
 
-func (r *Runner) processDDNSRequest(ctx context.Context, updater ddnsUpdater, settings ddnsSettings, request nameChangeRequest) {
+// admitDDNSRequest validates a NameChangeRequest before it takes a queue slot,
+// so requests DIB refuses cannot crowd out valid updates while the queue is
+// backed up. It never blocks: when the queue is full the new request is dropped.
+func (r *Runner) admitDDNSRequest(queue chan<- ddnsChange, settings ddnsSettings, packet []byte) {
+	request, err := decodeNameChangeRequest(packet)
+	if err != nil {
+		r.log.Warnf("ignoring malformed NameChangeRequest: %v", err)
+		return
+	}
 	change, err := settings.validate(request)
 	if err != nil {
 		r.log.Warnf("ignoring DDNS request: %v", err)
 		return
 	}
+	select {
+	case queue <- change:
+	default:
+		r.log.Warnf("DDNS queue is full; dropping update for %s (Kea may send a new update at lease renewal)", request.FQDN)
+	}
+}
+
+func (r *Runner) processDDNSChange(ctx context.Context, updater ddnsUpdater, settings ddnsSettings, change ddnsChange) {
 	action := "remove"
 	if change.add {
 		action = "register"

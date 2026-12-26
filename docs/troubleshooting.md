@@ -150,13 +150,17 @@ Stork problems do not affect domain, DNS or DHCP service.
 
 ## DHCP client names are missing from DNS
 
-- Check the logs for `DDNS register` lines. `ignoring DDNS request` means the
-  client sent a name outside the AD domain, a reserved name or an address
-  outside the subnet.
+- Check the logs for `DDNS register` lines. `ignoring DDNS request` means
+  validation failed, for example because the name is reserved or outside the
+  AD domain, or the address is outside the subnet. Rejected requests do not
+  take up space in the update queue.
+- `DDNS queue is full` means 1,024 valid updates were already waiting, so the
+  newest update was dropped. Kea may send a new update at lease renewal, but
+  registration is not guaranteed. Check the logs and DNS records after renewal.
 - `forward=not-owned` or `reverse=not-owned` means a record with that name or
   address already exists and was not created by the controller for this
-  client. Remove the stale record
-  if it is wrong; the client is registered at its next renewal.
+  client. If the record is stale, remove it and check whether registration
+  succeeds at the next renewal.
 - Domain-joined Windows computers register their own `A` records.
 
 ## The controller restarts repeatedly
