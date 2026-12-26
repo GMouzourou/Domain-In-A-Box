@@ -17,7 +17,7 @@ before starting work.
 
 ## Building
 
-All Go modules and builders require Go 1.27.4 or newer. CI reads the version
+All Go modules and builders require Go 1.27.5 or newer. CI reads the version
 from the module files; the controller and Linux test-client Dockerfiles use
 the matching digest-pinned Go builder rather than Ubuntu's Go package.
 
