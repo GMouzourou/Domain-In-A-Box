@@ -76,13 +76,23 @@ RUN wget --progress=dot:giga -O /tmp/samba-source.tar.gz "https://gitlab.com/sam
     install -D /out-smb-prometheus /out/smb_prometheus_endpoint && \
     rm -rf /tmp/samba-source /tmp/samba-source.tar.gz /out-smb-prometheus
 
-FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd AS stork-package-base
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd AS runtime-base
 
 ENV DEBIAN_FRONTEND=noninteractive
+
+# Ubuntu bundles Pebble outside dpkg. These images use their own entrypoints.
+RUN rm -f /usr/bin/pebble && \
+    apt-get update && \
+    apt-get install -y --no-install-recommends \
+        ca-certificates libc-bin libc-gconv-modules-extra libc6 login.defs passwd && \
+    apt-get clean && rm -rf /var/lib/apt/lists
+
+FROM runtime-base AS stork-package-base
+
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends ca-certificates wget gpg && \
+    apt-get install -y --no-install-recommends wget gpg && \
     keyring_location=/usr/share/keyrings/isc-stork-archive-keyring.gpg && \
     wget -qO- 'https://dl.cloudsmith.io/public/isc/stork/gpg.77F64EC28053D1FB.key' | gpg --dearmor > "${keyring_location}" && \
     wget -qO /etc/apt/sources.list.d/isc-stork.list 'https://dl.cloudsmith.io/public/isc/stork/config.deb.txt?distro=ubuntu&codename=resolute&component=main' && \
@@ -140,11 +150,10 @@ EXPOSE 80 443
 ENTRYPOINT ["/usr/local/bin/dib-observability-ctl"]
 CMD ["run"]
 
-FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd AS external-dns-bridge
+FROM runtime-base AS external-dns-bridge
 
-ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends ca-certificates krb5-user bind9-dnsutils && \
+    apt-get install -y --no-install-recommends krb5-user bind9-dnsutils && \
     apt-get clean && rm -rf /var/lib/apt/lists && \
     useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin dibdns && \
     install -d -o 10001 -g 10001 -m 0700 /run/dib-dns

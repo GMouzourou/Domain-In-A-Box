@@ -14,14 +14,15 @@ FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5
 ENV DEBIAN_FRONTEND=noninteractive
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-# Install basic tools and AD-related packages
-RUN apt-get update && \
+# Match the product runtime's base package updates and remove the unused Pebble binary.
+RUN rm -f /usr/bin/pebble && \
+    apt-get update && \
     apt-get install -y \
+    libc-bin libc-gconv-modules-extra libc6 login.defs passwd \
     bash \
     curl \
     dnsutils \
     ldap-utils \
-    passwd \
     sudo \
     vim \
     dbus \

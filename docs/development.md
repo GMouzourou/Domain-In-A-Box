@@ -158,6 +158,9 @@ with the selected stable release tag.
 Ubuntu 26.04 remains the shared base: 26.10 no longer packages
 `isc-dhcp-client`, which the Linux client's DHCP checks require. Replacing that
 client needs a separately tested migration before raising the OS floor.
+The product runtime and Linux test client explicitly update the base image's
+glibc and shadow packages. Both remove Ubuntu's standalone Pebble binary, which
+is not managed by APT or used by the image entrypoints.
 The Samba metrics source remains pinned to the stable 4.23.13 release; upgrade
 it with the distribution's Samba libraries rather than independently selecting
 the newest upstream major. The stable Skopeo image currently packages v1.24.1,
