@@ -152,7 +152,10 @@ Stork problems do not affect domain, DNS or DHCP service.
 
 - Check the logs for `DDNS register` lines. `ignoring DDNS request` means the
   client sent a name outside the AD domain, a reserved name or an address
-  outside the subnet.
+  outside the subnet. These requests are discarded when they arrive and do not
+  use space in the update queue.
+- `DDNS queue is full` means 1,024 valid updates were already waiting, so the
+  newest update was dropped. The client is registered at its next renewal.
 - `forward=not-owned` or `reverse=not-owned` means a record with that name or
   address already exists and was not created by the controller for this
   client. Remove the stale record

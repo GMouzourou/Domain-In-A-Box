@@ -1,13 +1,18 @@
 package networkcore
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
+	"encoding/json"
 	"fmt"
 	"net/netip"
 	"slices"
 	"strings"
 	"testing"
+	"time"
+
+	platformlog "github.com/GMouzourou/domain-in-a-box/internal/platform/log"
 )
 
 // fakeZones applies the subset of nsupdate statements DIB generates, enforcing
@@ -150,6 +155,58 @@ func TestDDNSValidateRejectsUnsafeRequests(t *testing.T) {
 	other.reverseZone = "3.0.192.in-addr.arpa"
 	if change, _ := other.validate(base); change.reverse {
 		t.Fatal("validate() requested a reverse update outside the managed reverse zone")
+	}
+}
+
+func TestAdmitDDNSRequestQueuesOnlyValidRequestsInOrder(t *testing.T) {
+	packet := func(fqdn, address string) []byte {
+		payload, err := json.Marshal(nameChangeRequest{ForwardChange: true, ReverseChange: true, FQDN: fqdn, IPAddress: address, DHCID: "0102ab", LeaseLength: 3600})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return append(binary.BigEndian.AppendUint16(nil, uint16(len(payload))), payload...)
+	}
+	first := packet("a.example.test.", "192.0.2.50")
+	packets := [][]byte{
+		packet("pc.example.org.", "192.0.2.49"),
+		first,
+		first[:len(first)-1],
+		packet("b.example.test.", "192.0.2.51"),
+		packet("c.example.test.", "192.0.2.52"),
+	}
+	var logs bytes.Buffer
+	runner := &Runner{log: platformlog.New("network-core").WithWriter(&logs)}
+	queue := make(chan ddnsChange, 2)
+
+	admitted := make(chan struct{})
+	go func() {
+		defer close(admitted)
+		for _, packet := range packets {
+			runner.admitDDNSRequest(queue, testDDNSSettings(), packet)
+		}
+	}()
+	select {
+	case <-admitted:
+	case <-time.After(time.Second):
+		t.Fatal("admitDDNSRequest() blocked on a full queue")
+	}
+
+	close(queue)
+	var queued []ddnsChange
+	for change := range queue {
+		queued = append(queued, change)
+	}
+	want := []ddnsChange{
+		testDDNSChange(t, 0, "a.example.test.", "192.0.2.50", "0102ab"),
+		testDDNSChange(t, 0, "b.example.test.", "192.0.2.51", "0102ab"),
+	}
+	if !slices.Equal(queued, want) {
+		t.Fatalf("queued = %#v, want %#v", queued, want)
+	}
+	for _, line := range []string{"ignoring DDNS request: ", "ignoring malformed NameChangeRequest: ", "DDNS queue is full; dropping update for c.example.test. "} {
+		if strings.Count(logs.String(), line) != 1 {
+			t.Errorf("logs do not contain %q once:\n%s", line, logs.String())
+		}
 	}
 }
 
