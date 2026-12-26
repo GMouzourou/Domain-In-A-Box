@@ -18,7 +18,7 @@ FROM go-source AS bridge-go-builder
 RUN --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build -o /out/dib-external-dns-bridge ./cmd/dib-external-dns-bridge
 
-FROM ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db AS native-build-base
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd AS native-build-base
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 ENV DEBIAN_FRONTEND=noninteractive
@@ -76,7 +76,7 @@ RUN wget --progress=dot:giga -O /tmp/samba-source.tar.gz "https://gitlab.com/sam
     install -D /out-smb-prometheus /out/smb_prometheus_endpoint && \
     rm -rf /tmp/samba-source /tmp/samba-source.tar.gz /out-smb-prometheus
 
-FROM ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db AS stork-package-base
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd AS stork-package-base
 
 ENV DEBIAN_FRONTEND=noninteractive
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
@@ -140,7 +140,7 @@ EXPOSE 80 443
 ENTRYPOINT ["/usr/local/bin/dib-observability-ctl"]
 CMD ["run"]
 
-FROM ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db AS external-dns-bridge
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd AS external-dns-bridge
 
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && \
