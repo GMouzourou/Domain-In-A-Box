@@ -343,8 +343,7 @@ func ddnsSettingsFromEnvironment() (ddnsSettings, string, error) {
 }
 
 // runDDNS receives Kea NameChangeRequests and applies the valid ones in order.
-// The queue is bounded like kea-dhcp-ddns; a lost request is repaired at lease
-// renewal because Kea is configured to send updates on renew.
+// Kea may send a new update on renewal, but the queue does not replay dropped requests.
 func (r *Runner) runDDNS(ctx context.Context) error {
 	settings, principal, err := ddnsSettingsFromEnvironment()
 	if err != nil {
@@ -405,7 +404,7 @@ func (r *Runner) admitDDNSRequest(queue chan<- ddnsChange, settings ddnsSettings
 	select {
 	case queue <- change:
 	default:
-		r.log.Warnf("DDNS queue is full; dropping update for %s (it is retried at lease renewal)", request.FQDN)
+		r.log.Warnf("DDNS queue is full; dropping update for %s (Kea may send a new update at lease renewal)", request.FQDN)
 	}
 }
 

@@ -168,9 +168,9 @@ func TestAdmitDDNSRequestQueuesOnlyValidRequestsInOrder(t *testing.T) {
 	}
 	first := packet("a.example.test.", "192.0.2.50")
 	packets := [][]byte{
-		packet("pc.example.org.", "192.0.2.49"),
 		first,
 		first[:len(first)-1],
+		packet("pc.example.org.", "192.0.2.49"),
 		packet("b.example.test.", "192.0.2.51"),
 		packet("c.example.test.", "192.0.2.52"),
 	}
